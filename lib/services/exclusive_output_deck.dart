@@ -252,6 +252,7 @@ class ExclusiveOutputDeck implements PlaybackDeck, QueuedPlaybackDeck {
     bool requiresDsd = false,
     bool allowFixedVolume = false,
     bool dapExclusive = false,
+    bool forceSoftwareVolume = false,
   }) {
     _queueRevision++;
     _source = (deck) => deck.setFileSource(
@@ -262,6 +263,7 @@ class ExclusiveOutputDeck implements PlaybackDeck, QueuedPlaybackDeck {
       requiresDsd: requiresDsd,
       allowFixedVolume: allowFixedVolume,
       dapExclusive: dapExclusive,
+      forceSoftwareVolume: forceSoftwareVolume,
     );
     return _source!(_active);
   }
