@@ -505,6 +505,13 @@ class MusicPlayerHandler extends BaseAudioHandler
       final index = volumeIndex.clamp(0, 100);
       if (index == _usbVolumeIndex) return;
       _usbVolumeIndex = index;
+      androidPlaybackInfo.add(
+        RemoteAndroidPlaybackInfo(
+          volumeControlType: AndroidVolumeControlType.absolute,
+          maxVolume: 100,
+          volume: index,
+        ),
+      );
       await setUsbHardwareVolume(index / 100.0);
       return;
     }
