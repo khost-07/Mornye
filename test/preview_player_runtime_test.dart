@@ -208,6 +208,7 @@ class _PreviewDeck implements PlaybackDeck {
     bool requiresDsd = false,
     bool allowFixedVolume = false,
     bool dapExclusive = false,
+    bool forceSoftwareVolume = false,
   }) async => calls.add('file $path');
   @override
   Future<void> cancelPreparation() async {}

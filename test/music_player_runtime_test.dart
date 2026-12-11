@@ -168,6 +168,7 @@ class _Deck implements PlaybackDeck {
     bool requiresDsd = false,
     bool allowFixedVolume = false,
     bool dapExclusive = false,
+    bool forceSoftwareVolume = false,
   }) async {
     sources.add(path);
     outputOptions = {
@@ -313,6 +314,7 @@ class _HandoffDeck extends _TickingDeck {
     bool requiresDsd = false,
     bool allowFixedVolume = false,
     bool dapExclusive = false,
+    bool forceSoftwareVolume = false,
   }) async {
     await super.setFileSource(path);
     preparing.complete();
@@ -760,9 +762,8 @@ MusicPlayerRuntime _runtime({
       streamCache: () => streamCache,
       resolveStreamSource:
           resolveStreamSource ??
-          (media) async => streamCache == null
-              ? null
-              : streamCache.resolve(media.source, media.toStreamTrack()!),
+          (media) async =>
+              streamCache?.resolve(media.source, media.toStreamTrack()!),
       readNetworkMetadata:
           readNetworkMetadata ?? NetworkMetadataService.instance.read,
       coverStore: coverStore,
@@ -2131,7 +2132,9 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 50));
           try {
             await root.delete(recursive: true);
-          } on FileSystemException {}
+          } on FileSystemException {
+            // Best-effort cleanup in test teardown.
+          }
         });
         final cache = StreamPlaybackCache(
           directory: () async => root,
@@ -2158,7 +2161,9 @@ void main() {
       addTearDown(() async {
         try {
           await root.delete(recursive: true);
-        } on FileSystemException {}
+        } on FileSystemException {
+          // Best-effort cleanup in test teardown.
+        }
       });
       final readyFile = await File('${root.path}/ok.flac').writeAsBytes([9, 8]);
       var attempts = 0;

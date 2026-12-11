@@ -105,7 +105,7 @@ Future<bool> playLocalOrStreamTracks(
     final message = error is StateError && error.message == 'NO_STREAM_PROVIDER'
         ? context.l10n.streamNoProviderError
         : context.friendlyError(error);
-    showAppSnackBar(context, message);
+    showAppSnackBar(context, content: Text(message));
     return true;
   }
 }

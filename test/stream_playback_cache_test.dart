@@ -159,10 +159,12 @@ void main() {
     }) => Extension(
       id: id,
       name: id,
+      displayName: id,
       version: '1.0.0',
+      description: '',
       enabled: enabled,
+      status: 'loaded',
       permissions: const [],
-      status: ExtensionStatus.loaded,
       capabilities: {
         if (hasDownload) 'downloadProvider': true,
         if (replaces.isNotEmpty) 'replacesBuiltInProviders': replaces,

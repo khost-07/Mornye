@@ -189,6 +189,7 @@ class _MeasuredDeck implements PlaybackDeck {
     bool requiresDsd = false,
     bool allowFixedVolume = false,
     bool dapExclusive = false,
+    bool forceSoftwareVolume = false,
   }) {
     source = path;
     return trace.call(
@@ -201,6 +202,7 @@ class _MeasuredDeck implements PlaybackDeck {
         requiresDsd: requiresDsd,
         allowFixedVolume: allowFixedVolume,
         dapExclusive: dapExclusive,
+        forceSoftwareVolume: forceSoftwareVolume,
       ),
     );
   }

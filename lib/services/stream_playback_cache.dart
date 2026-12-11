@@ -406,7 +406,9 @@ class StreamPlaybackCache {
       if (await root.exists()) {
         try {
           await root.delete(recursive: true);
-        } on FileSystemException {}
+        } on FileSystemException {
+          // Best-effort cleanup; open files drop on the next startup sweep.
+        }
       }
       _entries.clear();
       return;
@@ -429,7 +431,9 @@ class StreamPlaybackCache {
         await for (final entity in dir.list(followLinks: false)) {
           try {
             await entity.delete(recursive: true);
-          } on FileSystemException {}
+          } on FileSystemException {
+            // Skip files currently held open by the OS/audio engine.
+          }
         }
       }
       _save();
@@ -541,7 +545,9 @@ class StreamPlaybackCache {
     _save();
     try {
       await File(p.join(_root!, entry.file)).delete();
-    } on FileSystemException {}
+    } on FileSystemException {
+      // Ignore deletion errors for files still opened by playback.
+    }
   }
 
   Future<void> _pump() async {
@@ -696,11 +702,7 @@ class StreamPlaybackCache {
           job.result.completeError(const StreamPlaybackCancelledException());
         }
       } else {
-        _log.w(
-          'Stream transfer failed for ${job.track.name}: $error',
-          error: error,
-          stackTrace: stackTrace,
-        );
+        _log.w('Stream transfer failed for ${job.track.name}: $error');
         if (!job.interactive) {
           _failed[job.source] = _now();
         }
@@ -753,7 +755,9 @@ class StreamPlaybackCache {
   static Future<void> _deleteQuietly(File file) async {
     try {
       await file.delete();
-    } on FileSystemException {}
+    } on FileSystemException {
+      // Ignore cleanup errors for missing or locked temporary files.
+    }
   }
 
   static Future<void> _deleteDirQuietly(Directory dir) async {
@@ -761,6 +765,8 @@ class StreamPlaybackCache {
       if (await dir.exists()) {
         await dir.delete(recursive: true);
       }
-    } on FileSystemException {}
+    } on FileSystemException {
+      // Ignore cleanup errors for temporary staging directories.
+    }
   }
 }

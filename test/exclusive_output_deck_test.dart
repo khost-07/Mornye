@@ -76,6 +76,7 @@ class _Deck implements PlaybackDeck, QueuedPlaybackDeck {
     bool requiresDsd = false,
     bool allowFixedVolume = false,
     bool dapExclusive = false,
+    bool forceSoftwareVolume = false,
   }) async {
     calls.add('file $path');
     await pendingSource?.future;

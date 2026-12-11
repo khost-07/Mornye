@@ -506,7 +506,9 @@ class MusicPlayerHandler extends BaseAudioHandler
       if (index == _usbVolumeIndex) return;
       _usbVolumeIndex = index;
       await setUsbHardwareVolume(index / 100.0);
+      return;
     }
+    await _cast.setVolume(volumeIndex);
   }
 
   @override
@@ -518,7 +520,9 @@ class MusicPlayerHandler extends BaseAudioHandler
           _usbVolumeIndex ?? (state.fraction.clamp(0.0, 1.0) * 100).round();
       final nextIndex = (current + step).clamp(0, 100);
       await androidSetRemoteVolume(nextIndex);
+      return;
     }
+    await _cast.adjustVolume(direction);
   }
 
   /// Haptics follow only decodable local files; streams have no full copy.
@@ -2843,14 +2847,6 @@ class MusicPlayerHandler extends BaseAudioHandler
   }
 
   Future<void> dispose() => _disposeFuture ??= _dispose();
-
-  @override
-  Future<void> androidSetRemoteVolume(int volumeIndex) =>
-      _cast.setVolume(volumeIndex);
-
-  @override
-  Future<void> androidAdjustRemoteVolume(AndroidVolumeDirection direction) =>
-      _cast.adjustVolume(direction);
 
   Future<void> _dispose() async {
     _autoplay.reset();
