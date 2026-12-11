@@ -268,4 +268,27 @@ void main() {
       expect(result.artworkRelocated, isTrue);
     },
   );
+
+  test(
+    'restore retains virtual mornye-stream entries without checking local files',
+    () async {
+      final result = await prepareRestoredPlaybackMedia(
+        [
+          _media(
+            0,
+            source: 'mornye-stream://track/tidal%3A999?service=tidal-ext',
+            artwork: 'https://example.test/cover.jpg',
+          ),
+        ],
+        fileExists: (_) => throw StateError('Unexpected fileExists check'),
+        loadLibraryCoverPath: (_) => throw StateError('Unexpected lookup'),
+      );
+      expect(result.keptOriginalIndices, [0]);
+      expect(
+        result.items.single.source,
+        'mornye-stream://track/tidal%3A999?service=tidal-ext',
+      );
+      expect(result.items.single.isStream, isTrue);
+    },
+  );
 }

@@ -11,12 +11,14 @@ import 'package:mornye/models/track.dart';
 import 'package:mornye/providers/download_queue_provider.dart';
 import 'package:mornye/providers/extension_provider.dart';
 import 'package:mornye/providers/recent_access_provider.dart';
+import 'package:mornye/providers/settings_provider.dart';
 import 'package:mornye/services/platform_bridge.dart';
 import 'package:mornye/utils/image_cache_utils.dart';
 import 'package:mornye/utils/string_utils.dart';
 import 'package:mornye/utils/cover_art_utils.dart';
 import 'package:mornye/controllers/clickable_metadata.dart';
 import 'package:mornye/controllers/collapsing_header_scroll_mixin.dart';
+import 'package:mornye/controllers/local_playback.dart';
 import 'package:mornye/controllers/selection_mode_mixin.dart';
 import 'package:mornye/controllers/track_history_snapshot.dart';
 import 'package:mornye/widgets/error_card.dart';
@@ -648,6 +650,17 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen>
               addToPlaylistIcon: Icons.add,
               onAddToPlaylist: () =>
                   showAddTracksToPlaylistSheet(context, ref, tracks),
+              onPlayAll:
+                  ref.watch(
+                    settingsProvider.select((s) => s.playerMode == 'internal'),
+                  )
+                  ? () => playLocalOrStreamTracks(
+                      this.context,
+                      ref,
+                      tracks,
+                      recommendedService: widget.extensionId,
+                    )
+                  : null,
             ),
       appBarTitle: isSelectionMode
           ? context.l10n.selectionSelected(selectedIds.length)
@@ -718,6 +731,13 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen>
           tracks[index],
           forceQualityPicker: forceQualityPicker,
         ),
+        onPlay: () => playLocalOrStreamTracks(
+          context,
+          ref,
+          tracks,
+          startIndex: index,
+          recommendedService: widget.extensionId,
+        ),
       );
       _desktopActivations
         ..clear()
@@ -759,6 +779,13 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen>
                       track,
                       forceQualityPicker: forceQualityPicker,
                     ),
+                onPlay: () => playLocalOrStreamTracks(
+                  context,
+                  ref,
+                  tracks,
+                  startIndex: index,
+                  recommendedService: widget.extensionId,
+                ),
                 clickableArtist: true,
                 showQualityBadges: context.isMornye
                     ? !_audioTraits.any(

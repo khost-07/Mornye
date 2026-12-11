@@ -10506,5 +10506,17 @@
   "lyricsEditLineActions": "Line actions",
   "lyricsEditSaved": "Lyrics saved",
   "lyricsEditSaveFailed": "Couldn't save the lyrics to this file",
-  "lyricsEditReadOnly": "Lyrics can't be saved to this song's file"
+  "lyricsEditReadOnly": "Lyrics can't be saved to this song's file",
+  "streamOnlineTracks": "Stream without downloading",
+  "@streamOnlineTracks": {
+    "description": "Toggle in Playback settings to stream online tracks in temporary cache instead of downloading permanently"
+  },
+  "streamOnlineTracksDescription": "Stream online tracks in the built-in player using temporary cache instead of saving them",
+  "@streamOnlineTracksDescription": {
+    "description": "Subtitle for the Stream without downloading toggle in Playback settings"
+  },
+  "streamNoProviderError": "Enable a download extension in Extensions to stream tracks",
+  "@streamNoProviderError": {
+    "description": "Error shown when trying to stream an online track with no enabled download extension"
+  }
 }

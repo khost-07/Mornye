@@ -28,7 +28,9 @@ Future<PlaybackResumePreview?> loadPlaybackResumePreview(
       iosDocumentsPath: documents,
     );
     if (saved == null) return null;
-    if (!saved.isNetwork && !await files.fileExists(saved.source)) {
+    if (!saved.isNetwork &&
+        !saved.isStream &&
+        !await files.fileExists(saved.source)) {
       if (!runtime.dependencies.isAndroid) return null;
       final replacement = await runtime.dependencies.recoverMovedDownload(
         saved.source,
@@ -102,6 +104,7 @@ prepareRestoredPlaybackMedia(
     var sourceRelocated = false;
     if (!media.isContentUri &&
         !media.isNetwork &&
+        !media.isStream &&
         !await exists(media.source)) {
       String? replacement;
       try {

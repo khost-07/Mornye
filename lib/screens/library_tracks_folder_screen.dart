@@ -42,6 +42,7 @@ import 'package:mornye/utils/cover_art_utils.dart';
 import 'package:mornye/controllers/collapsing_header_scroll_mixin.dart';
 import 'package:mornye/controllers/confirm_and_delete_tracks.dart';
 import 'package:mornye/controllers/library_tracks_folder_data.dart';
+import 'package:mornye/controllers/local_playback.dart';
 import 'package:mornye/controllers/selection_mode_mixin.dart';
 import 'package:mornye/widgets/collection_reorder_sliver.dart';
 import 'package:mornye/widgets/discard_changes_dialog.dart';
@@ -562,7 +563,9 @@ class _LibraryTracksFolderScreenState
     List<bool> inHistory,
     int index,
   ) {
-    if (inHistory[index]) {
+    final settings = ref.read(settingsProvider);
+    if (inHistory[index] ||
+        (settings.streamOnlineTracks && settings.playerMode == 'internal')) {
       _playFrom(tracks, index);
     } else if (widget.mode == LibraryTracksFolderMode.wishlist) {
       downloadSingleTrack(context, ref, entries[index].track);
@@ -572,6 +575,11 @@ class _LibraryTracksFolderScreenState
   }
 
   Future<void> _playFrom(List<Track> tracks, int index) async {
+    final settings = ref.read(settingsProvider);
+    if (settings.streamOnlineTracks && settings.playerMode == 'internal') {
+      await playLocalOrStreamTracks(context, ref, tracks, startIndex: index);
+      return;
+    }
     try {
       await ref
           .read(playbackProvider.notifier)
@@ -1147,9 +1155,15 @@ class _LibraryTracksFolderScreenState
   Future<void> _playAll(List<Track> tracks) async {
     if (tracks.isEmpty) return;
 
+    final settings = ref.read(settingsProvider);
     try {
       await ref.read(musicPlayerControllerProvider).setShuffle(false);
-      await ref.read(playbackProvider.notifier).playTrackList(tracks);
+      if (settings.streamOnlineTracks && settings.playerMode == 'internal') {
+        if (!mounted) return;
+        await playLocalOrStreamTracks(context, ref, tracks);
+      } else {
+        await ref.read(playbackProvider.notifier).playTrackList(tracks);
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1162,11 +1176,23 @@ class _LibraryTracksFolderScreenState
   Future<void> _shuffleAll(List<Track> tracks) async {
     if (tracks.isEmpty) return;
 
+    final settings = ref.read(settingsProvider);
+    final startIndex = Random().nextInt(tracks.length);
     try {
       await ref.read(musicPlayerControllerProvider).setShuffle(true);
-      await ref
-          .read(playbackProvider.notifier)
-          .playTrackList(tracks, startIndex: Random().nextInt(tracks.length));
+      if (settings.streamOnlineTracks && settings.playerMode == 'internal') {
+        if (!mounted) return;
+        await playLocalOrStreamTracks(
+          context,
+          ref,
+          tracks,
+          startIndex: startIndex,
+        );
+      } else {
+        await ref
+            .read(playbackProvider.notifier)
+            .playTrackList(tracks, startIndex: startIndex);
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1457,7 +1483,14 @@ class _CollectionTrackTile extends ConsumerWidget {
       ),
       // The button reads its colours inside the row, which follow the fill
       // of the current track.
-      trailing: isInHistory || isInLocalLibrary
+      trailing:
+          (isInHistory ||
+              isInLocalLibrary ||
+              ref.watch(
+                settingsProvider.select(
+                  (s) => s.streamOnlineTracks && s.playerMode == 'internal',
+                ),
+              ))
           ? Builder(
               builder: (context) {
                 final colorScheme = Theme.of(context).colorScheme;
@@ -1487,8 +1520,21 @@ class _CollectionTrackTile extends ConsumerWidget {
       onTap: isSelectionMode
           ? onTap
           : () {
+              final canStream = ref.read(
+                settingsProvider.select(
+                  (s) => s.streamOnlineTracks && s.playerMode == 'internal',
+                ),
+              );
               if (mode == LibraryTracksFolderMode.wishlist) {
-                _downloadTrack(context, ref);
+                if (canStream) {
+                  _playFromHere(context, ref);
+                } else {
+                  _downloadTrack(context, ref);
+                }
+                return;
+              }
+              if (!isInHistory && !isInLocalLibrary && canStream) {
+                _playFromHere(context, ref);
                 return;
               }
 
@@ -1499,6 +1545,16 @@ class _CollectionTrackTile extends ConsumerWidget {
   }
 
   Future<void> _playFromHere(BuildContext context, WidgetRef ref) async {
+    final settings = ref.read(settingsProvider);
+    if (settings.streamOnlineTracks && settings.playerMode == 'internal') {
+      await playLocalOrStreamTracks(
+        context,
+        ref,
+        folderTracks,
+        startIndex: trackIndex,
+      );
+      return;
+    }
     try {
       await ref
           .read(playbackProvider.notifier)

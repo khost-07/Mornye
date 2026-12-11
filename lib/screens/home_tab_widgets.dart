@@ -370,6 +370,16 @@ class _TrackItemWithStatus extends ConsumerWidget {
     if (isQueued) return;
 
     final settings = ref.read(settingsProvider);
+    if (settings.streamOnlineTracks && settings.playerMode == 'internal') {
+      await playLocalOrStreamTracks(
+        context,
+        ref,
+        [track],
+        recommendedService: track.source,
+      );
+      return;
+    }
+
     final allowExistingDownload =
         settings.allowQualityVariants || !settings.deduplicateDownloads;
 

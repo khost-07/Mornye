@@ -6,6 +6,7 @@ import 'package:mornye/services/platform_bridge.dart';
 import 'package:mornye/services/playback_metadata.dart';
 import 'package:mornye/services/player_lyrics_persistence.dart';
 import 'package:mornye/services/source_metadata_events.dart';
+import 'package:mornye/services/stream_playback_cache.dart';
 import 'package:mornye/utils/int_utils.dart';
 import 'package:mornye/utils/logger.dart';
 import 'package:mornye/utils/lyrics_parser.dart';
@@ -138,8 +139,10 @@ class PlayerMetadataController extends ChangeNotifier {
 
     _savingLyricsSources.add(source);
     try {
-      await _saveOnline(source, raw);
-      await _metadataEvents.publish(source);
+      if (!isStreamPlaybackSource(source)) {
+        await _saveOnline(source, raw);
+        await _metadataEvents.publish(source);
+      }
       if (_disposed || generation != _generation) return;
       _metadata = Map.unmodifiable({...?_metadata, 'lyrics': raw});
       _lyrics = parsed;
@@ -241,7 +244,10 @@ class PlayerMetadataController extends ChangeNotifier {
       return;
     }
     final path = _metadataPath(source, resolvedSource);
-    final unresolved = path == source && source.startsWith('content://');
+    final isUnresolvedStream = isStreamPlaybackSource(path);
+    final unresolved =
+        path == source &&
+        (source.startsWith('content://') || isUnresolvedStream);
     if (sameItem) {
       if (metadata == null && _fallback.isNotEmpty) {
         _metadata = _fallback;
@@ -254,9 +260,11 @@ class PlayerMetadataController extends ChangeNotifier {
       // guard discards it as soon as richer metadata supersedes it.
       if (pending != null) unawaited(pending);
     }
-    // Opening the player must not copy an unresolved SAF document. Lyrics
-    // requests may inspect it until playback publishes its resolved source.
-    if (unresolved && !inspectUnresolvedContentUri) return;
+    // Opening the player must not copy an unresolved SAF document or probe a
+    // virtual stream URI before playback resolves a temporary local file.
+    if (isUnresolvedStream || (unresolved && !inspectUnresolvedContentUri)) {
+      return;
+    }
     _probePending = true;
     _loading = true;
     notifyListeners();

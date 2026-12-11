@@ -18,6 +18,7 @@ class _MusicPrefetch {
   int _revision = 0;
 
   NetworkPlaybackCache? get _cache => handler._dependencies.networkCache();
+  StreamPlaybackCache? get _streamCache => handler._dependencies.streamCache();
 
   void onPosition(Duration position) {
     if (position < start || handler._disposed) return;
@@ -27,7 +28,10 @@ class _MusicPrefetch {
     if (key == _key) return;
     _key = key;
     final cache = _cache;
-    if (cache != null) unawaited(_update(cache, ++_revision));
+    final streamCache = _streamCache;
+    if (cache != null || streamCache != null) {
+      unawaited(_update(cache, streamCache, ++_revision));
+    }
   }
 
   /// The songs to keep, most needed first. Repeat all wraps to the start of
@@ -54,37 +58,71 @@ class _MusicPrefetch {
     return [...next, current];
   }
 
-  Future<void> _update(NetworkPlaybackCache cache, int revision) async {
+  Future<void> _update(
+    NetworkPlaybackCache? cache,
+    StreamPlaybackCache? streamCache,
+    int revision,
+  ) async {
     final sources = <String>[];
+    final streams = <({String source, Track track})>[];
     for (final media in _wanted()) {
-      if (!media.source.startsWith('network://')) continue;
-      try {
-        // A saved offline copy plays in place of the server file.
-        if (await handler._dependencies.offlineCopy(media.source) != null) {
-          continue;
+      if (media.source.startsWith('network://')) {
+        if (cache == null) continue;
+        try {
+          // A saved offline copy plays in place of the server file.
+          if (await handler._dependencies.offlineCopy(media.source) != null) {
+            continue;
+          }
+        } catch (_) {}
+        if (revision != _revision) return;
+        sources.add(media.source);
+      } else if (media.isStream && streamCache != null) {
+        final track = media.toStreamTrack();
+        if (track != null) {
+          streams.add((source: media.source, track: track));
         }
-      } catch (_) {}
-      if (revision != _revision) return;
-      sources.add(media.source);
+      }
     }
     if (revision != _revision || handler._disposed) return;
-    cache.want(sources);
+    cache?.want(sources);
+    streamCache?.want(streams);
   }
 
   /// Whether the next song [media] has a whole copy within [within], waiting
   /// for a download in progress.
   Future<bool> ready(PlayableMedia media, Duration within) async {
-    final cache = _cache;
-    if (cache == null || !media.source.startsWith('network://')) return false;
-    try {
-      return await cache.ready(media.source, within);
-    } catch (_) {
-      return false;
+    if (media.source.startsWith('network://')) {
+      final cache = _cache;
+      if (cache == null) return false;
+      try {
+        return await cache.ready(media.source, within);
+      } catch (_) {
+        return false;
+      }
     }
+    if (media.isStream) {
+      final streamCache = _streamCache;
+      if (streamCache == null) return false;
+      try {
+        return await streamCache.ready(media.source, within);
+      } catch (_) {
+        return false;
+      }
+    }
+    return false;
   }
 
-  /// The whole copy of the network song [media], or null.
+  /// The whole copy of the network or stream song [media], or null.
   Future<String?> lookup(PlayableMedia media) async {
+    if (media.isStream) {
+      final streamCache = _streamCache;
+      if (streamCache == null) return null;
+      try {
+        return await streamCache.lookup(media.source);
+      } catch (_) {
+        return null;
+      }
+    }
     final cache = _cache;
     if (cache == null) return null;
     try {
@@ -94,13 +132,21 @@ class _MusicPrefetch {
     }
   }
 
-  bool owns(String path) => _cache?.owns(path) ?? false;
+  bool owns(String path) =>
+      (_cache?.owns(path) ?? false) || (_streamCache?.owns(path) ?? false);
 
   Future<void> invalidate(String source) async {
-    if (!source.startsWith('network://')) return;
-    try {
-      await _cache?.invalidate(source);
-    } catch (_) {}
+    if (source.startsWith('network://')) {
+      try {
+        await _cache?.invalidate(source);
+      } catch (_) {}
+      return;
+    }
+    if (isStreamPlaybackSource(source)) {
+      try {
+        await _streamCache?.invalidate(source);
+      } catch (_) {}
+    }
   }
 
   /// Stops downloads once nothing plays.
@@ -108,5 +154,6 @@ class _MusicPrefetch {
     _key = null;
     _revision++;
     _cache?.want(const <String>[]);
+    _streamCache?.want(const []);
   }
 }

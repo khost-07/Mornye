@@ -175,6 +175,16 @@ class _MusicAutoMix {
       final current = handler._media[index];
       final next = handler._media[nextIndex];
       if (current.isNetwork || next.isNetwork) return;
+      if (current.isStream && await handler._prefetch.lookup(current) == null) {
+        return;
+      }
+      if (next.isStream) {
+        final ready = await handler._prefetch.ready(
+          next,
+          const Duration(seconds: 10),
+        );
+        if (!ready || !_current(generation)) return;
+      }
       final currentPath = await handler._formats.resolve(current);
       if (currentPath == null || !_current(generation)) return;
       pins.add(currentPath);

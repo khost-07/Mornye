@@ -5,6 +5,7 @@ import 'package:mornye/models/track.dart';
 import 'package:mornye/services/cover_store.dart';
 import 'package:mornye/services/music_player_runtime.dart';
 import 'package:mornye/services/playback_metadata.dart';
+import 'package:mornye/services/stream_playback_cache.dart';
 import 'package:mornye/utils/file_access.dart' show isContentUri;
 import 'package:mornye/utils/int_utils.dart';
 import 'package:mornye/utils/ios_container_paths.dart';
@@ -28,6 +29,7 @@ class PlayableMedia {
   final String? genre;
   final bool autoplay;
   final Map<String, dynamic> displayMetadata;
+  final Map<String, dynamic>? streamTrack;
 
   const PlayableMedia({
     required this.id,
@@ -47,6 +49,7 @@ class PlayableMedia {
     this.genre,
     this.autoplay = false,
     this.displayMetadata = const {},
+    this.streamTrack,
   });
 
   /// The `network://` cover the cover store keeps for this song:
@@ -58,6 +61,31 @@ class PlayableMedia {
   bool get isContentUri => source.startsWith('content://');
   bool get isNetwork =>
       const {'network', 'http', 'https'}.contains(Uri.tryParse(source)?.scheme);
+  bool get isStream => isStreamPlaybackSource(source);
+
+  Track? toStreamTrack() {
+    if (!isStream) return null;
+    final raw = streamTrack;
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        return Track.fromJson(raw);
+      } catch (_) {}
+    }
+    final uri = Uri.tryParse(source);
+    final rawId = uri != null && uri.pathSegments.isNotEmpty
+        ? uri.pathSegments.last
+        : id;
+    return Track(
+      id: rawId,
+      name: title,
+      artistName: artist,
+      albumName: album,
+      coverUrl: coverReference ?? artUri,
+      duration: duration?.inSeconds ?? 0,
+      explicit: explicit,
+      genre: genre,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -79,6 +107,8 @@ class PlayableMedia {
     if (genre != null) 'genre': genre,
     if (autoplay) 'autoplay': true,
     if (displayMetadata.isNotEmpty) 'displayMetadata': displayMetadata,
+    if (streamTrack != null && streamTrack!.isNotEmpty)
+      'streamTrack': streamTrack,
   };
 
   static PlayableMedia? fromJson(
@@ -124,6 +154,9 @@ class PlayableMedia {
       genre: json['genre'] as String?,
       autoplay: json['autoplay'] == true,
       displayMetadata: playbackDisplayMetadata(json['displayMetadata']),
+      streamTrack: json['streamTrack'] is Map
+          ? Map<String, dynamic>.from(json['streamTrack'] as Map)
+          : null,
     );
   }
 
@@ -213,6 +246,29 @@ PlayableMedia playableFromTrack(Track track, String path) {
         : null,
     duration: track.duration > 0 ? Duration(seconds: track.duration) : null,
     explicit: track.isExplicit,
+  );
+}
+
+PlayableMedia playableStreamFromTrack(
+  Track track, {
+  String? recommendedService,
+}) {
+  final source = buildStreamPlaybackSource(
+    track,
+    recommendedService: recommendedService,
+  );
+  final cover = track.coverUrl ?? '';
+  return PlayableMedia(
+    id: source,
+    source: source,
+    title: track.name,
+    artist: track.artistName,
+    album: track.albumName,
+    artUri: CoverStore.fetches(cover) ? cover : normalizeArtUri(cover),
+    duration: track.duration > 0 ? Duration(seconds: track.duration) : null,
+    explicit: track.isExplicit,
+    genre: track.genre,
+    streamTrack: track.toJson(),
   );
 }
 

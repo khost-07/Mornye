@@ -22,6 +22,7 @@ class CollectionHeaderActions extends StatelessWidget {
     required this.addToPlaylistIcon,
     required this.onAddToPlaylist,
     this.tonalDownload = false,
+    this.onPlayAll,
   });
 
   final List<Track> tracks;
@@ -33,11 +34,20 @@ class CollectionHeaderActions extends StatelessWidget {
   final bool tonalDownload;
   final IconData addToPlaylistIcon;
   final VoidCallback onAddToPlaylist;
+  final VoidCallback? onPlayAll;
 
   @override
   Widget build(BuildContext context) {
     final enabled = tracks.isNotEmpty;
     final mornye = context.isMornye;
+    final play = onPlayAll == null
+        ? null
+        : HeaderCircleButton(
+            icon: mornye ? CupertinoIcons.play_fill : Icons.play_arrow_rounded,
+            tonal: true,
+            tooltip: context.l10n.trackMetadataPlay,
+            onPressed: enabled ? onPlayAll : null,
+          );
     final love = Consumer(
       builder: (context, ref, _) {
         ref.watch(libraryCollectionsProvider.select((state) => state.loved));
@@ -73,24 +83,27 @@ class CollectionHeaderActions extends StatelessWidget {
       return Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 10,
-        children: [love, download, addToPlaylist],
+        children: [?play, love, download, addToPlaylist],
       );
     }
     if (mornye) {
       return Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          if (play != null) ...[play, const SizedBox(width: 12)],
           love,
-          const SizedBox(width: 16),
-          Flexible(child: SizedBox(width: 172, child: download)),
-          const SizedBox(width: 16),
+          SizedBox(width: play != null ? 12 : 16),
+          Flexible(
+            child: SizedBox(width: play != null ? 156 : 172, child: download),
+          ),
+          SizedBox(width: play != null ? 12 : 16),
           addToPlaylist,
         ],
       );
     }
     return ExpressiveButtonGroup(
-      flexible: const {1},
-      children: [love, download, addToPlaylist],
+      flexible: {play != null ? 2 : 1},
+      children: [?play, love, download, addToPlaylist],
     );
   }
 }

@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mornye/models/library_collections.dart';
 import 'package:mornye/models/settings.dart';
+import 'package:mornye/models/track.dart';
 import 'package:mornye/models/unified_library_item.dart';
 import 'package:mornye/providers/music_player_provider.dart';
 import 'package:mornye/services/app_state_database.dart';
@@ -42,6 +43,7 @@ import 'package:mornye/services/playback_deck.dart';
 import 'package:mornye/services/playback_notification.dart';
 import 'package:mornye/services/source_deletion_events.dart';
 import 'package:mornye/services/source_metadata_events.dart';
+import 'package:mornye/services/stream_playback_cache.dart';
 import 'package:mornye/utils/file_access.dart';
 import 'package:mornye/utils/logger.dart';
 import 'package:path/path.dart' as p;
@@ -74,6 +76,34 @@ class _NasTransfer implements NetworkPlaybackTransfer {
 
   @override
   void close() {}
+}
+
+class _StaticStreamTransfer implements StreamPlaybackTransfer {
+  _StaticStreamTransfer(this.bytes);
+
+  final List<int> bytes;
+
+  @override
+  Future<StreamCacheFetchResult> fetch({
+    required String source,
+    required Track track,
+    required Directory stagingDir,
+    String? recommendedService,
+    required bool interactive,
+  }) async {
+    final file = File(p.join(stagingDir.path, 'stream.flac'));
+    await file.writeAsBytes(bytes);
+    return StreamCacheFetchResult(
+      filePath: file.path,
+      quality: 'LOSSLESS',
+      format: 'flac',
+      bitDepth: 16,
+      sampleRate: 44100,
+    );
+  }
+
+  @override
+  Future<void> cancel() async {}
 }
 
 class _Deck implements PlaybackDeck {
@@ -684,6 +714,8 @@ MusicPlayerRuntime _runtime({
   Future<String> Function(String)? resolveNetworkSource,
   Future<String?> Function(String)? offlineCopy,
   NetworkPlaybackCache? networkCache,
+  StreamPlaybackCache? streamCache,
+  Future<String?> Function(PlayableMedia)? resolveStreamSource,
   Future<Map<String, dynamic>> Function(String)? readNetworkMetadata,
   CoverStore? coverStore,
 }) {
@@ -725,6 +757,12 @@ MusicPlayerRuntime _runtime({
           resolveNetworkSource ?? NetworkStorageService.instance.resolve,
       offlineCopy: offlineCopy ?? (_) async => null,
       networkCache: () => networkCache,
+      streamCache: () => streamCache,
+      resolveStreamSource:
+          resolveStreamSource ??
+          (media) async => streamCache == null
+              ? null
+              : streamCache.resolve(media.source, media.toStreamTrack()!),
       readNetworkMetadata:
           readNetworkMetadata ?? NetworkMetadataService.instance.read,
       coverStore: coverStore,
@@ -2073,6 +2111,80 @@ void main() {
       await events.publish(source);
 
       expect(await cache.lookup(source), isNull);
+    });
+  });
+
+  group('stream playback cache', () {
+    const streamTrack = Track(
+      id: 'tidal:4242',
+      name: 'Streamed Song',
+      artistName: 'Stream Artist',
+      albumName: 'Stream Album',
+      duration: 180,
+    );
+
+    test(
+      'resolves mornye-stream track into ephemeral cache and publishes path',
+      () async {
+        final root = await Directory.systemTemp.createTemp('player-stream-');
+        addTearDown(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          try {
+            await root.delete(recursive: true);
+          } on FileSystemException {}
+        });
+        final cache = StreamPlaybackCache(
+          directory: () async => root,
+          transfer: () => _StaticStreamTransfer([1, 2, 3, 4]),
+        );
+        final decks = <_Deck>[];
+        final media = playableStreamFromTrack(streamTrack);
+        final handler = await _runtime(
+          decks: decks,
+          streamCache: cache,
+        ).initialize();
+
+        await handler.setQueueAndPlay([media]);
+
+        final playedPath = decks.single.sources.single;
+        expect(cache.owns(playedPath), isTrue);
+        expect(await File(playedPath).readAsBytes(), [1, 2, 3, 4]);
+        expect(handler.mediaItem.value?.extras?['resolvedSource'], playedPath);
+      },
+    );
+
+    test('keeps failed stream item in queue and retries on play', () async {
+      final root = await Directory.systemTemp.createTemp('player-stream-err-');
+      addTearDown(() async {
+        try {
+          await root.delete(recursive: true);
+        } on FileSystemException {}
+      });
+      final readyFile = await File('${root.path}/ok.flac').writeAsBytes([9, 8]);
+      var attempts = 0;
+      final decks = <_Deck>[];
+      final media = playableStreamFromTrack(streamTrack);
+      final handler = await _runtime(
+        decks: decks,
+        resolveStreamSource: (_) async {
+          attempts++;
+          if (attempts == 1) throw StateError('Temporary stream outage');
+          return readyFile.path;
+        },
+      ).initialize();
+
+      await handler.setQueueAndPlay([media]);
+
+      expect(
+        handler.playbackState.value.processingState,
+        AudioProcessingState.error,
+      );
+      expect(handler.queue.value.length, 1);
+
+      await handler.play();
+
+      expect(attempts, 2);
+      expect(decks.single.sources, [readyFile.path]);
     });
   });
 

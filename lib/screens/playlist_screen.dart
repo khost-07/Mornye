@@ -11,6 +11,8 @@ import 'package:mornye/l10n/l10n.dart';
 import 'package:mornye/models/track.dart';
 import 'package:mornye/providers/download_queue_provider.dart';
 import 'package:mornye/providers/extension_provider.dart';
+import 'package:mornye/providers/settings_provider.dart';
+import 'package:mornye/controllers/local_playback.dart';
 import 'package:mornye/utils/image_cache_utils.dart';
 import 'package:mornye/utils/cover_art_utils.dart';
 import 'package:mornye/utils/adaptive_layout.dart';
@@ -391,6 +393,17 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen>
           playlistNamePrefill: widget.playlistName,
           preserveOccurrences: true,
         ),
+        onPlayAll:
+            ref.watch(
+              settingsProvider.select((s) => s.playerMode == 'internal'),
+            )
+            ? () => playLocalOrStreamTracks(
+                this.context,
+                ref,
+                _tracks,
+                recommendedService: _recommendedDownloadService(),
+              )
+            : null,
       ),
     );
   }
@@ -461,6 +474,13 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen>
           playlistPosition: index + 1,
           forceQualityPicker: forceQualityPicker,
         ),
+        onPlay: () => playLocalOrStreamTracks(
+          context,
+          ref,
+          tracks,
+          startIndex: index,
+          recommendedService: _recommendedDownloadService(),
+        ),
       );
       _desktopActivations
         ..clear()
@@ -503,6 +523,13 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen>
                       playlistPosition: index + 1,
                       forceQualityPicker: forceQualityPicker,
                     ),
+                onPlay: () => playLocalOrStreamTracks(
+                  context,
+                  ref,
+                  _tracks,
+                  startIndex: index,
+                  recommendedService: _recommendedDownloadService(),
+                ),
                 leadingArtwork: true,
                 leading: track.coverUrl != null
                     ? DownloadableCover(

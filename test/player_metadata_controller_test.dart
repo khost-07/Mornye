@@ -268,6 +268,35 @@ void main() {
   });
 
   test(
+    'mornye-stream skips probes until resolvedSource arrives and skips file lyrics writes',
+    () async {
+      final paths = <String>[];
+      var savedOnline = 0;
+      final controller = PlayerMetadataController(
+        readMetadata: (path) async {
+          paths.add(path);
+          return {'audio_codec': 'flac', 'bit_depth': 24, 'sample_rate': 96000};
+        },
+        fetchOnlineLyrics: (_) async => '[00:01.00]Streamed Lyric',
+        saveOnlineLyrics: (_, _) async => savedOnline++,
+      );
+      addTearDown(controller.dispose);
+      const source = 'mornye-stream://track/tidal%3A1';
+
+      await controller.load(_item('s', source: source), inspectUnresolvedContentUri: true);
+      expect(paths, isEmpty);
+
+      await controller.load(_item('s', source: source, resolved: '/cache/s.flac'));
+      expect(paths, ['/cache/s.flac']);
+      expect(controller.qualityLabel, 'FLAC  ·  24-bit / 96 kHz');
+
+      await controller.searchOnline();
+      expect(savedOnline, 0);
+      expect(controller.lyrics.lines.single.text, 'Streamed Lyric');
+    },
+  );
+
+  test(
     'network metadata uses logical source despite playback HTTP URL',
     () async {
       final paths = <String>[];

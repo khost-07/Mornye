@@ -176,6 +176,17 @@ List<List<ContextMenuAction>> trackOptionMenuGroups(
               notify(root.l10n.snackbarFileNotFound);
             }
           },
+        )
+      else if (ref.read(settingsProvider).playerMode == 'internal')
+        ContextMenuAction(
+          icon: Icons.play_arrow_rounded,
+          label: l10n.trackMetadataPlay,
+          onSelected: () => playLocalOrStreamTracks(
+            root,
+            ref,
+            [track],
+            recommendedService: track.source,
+          ),
         ),
       ContextMenuAction(
         icon: Icons.download_outlined,
@@ -331,6 +342,12 @@ class _TrackOptionsSheet extends ConsumerWidget {
                 icon: CupertinoIcons.play,
                 label: l10n.trackMetadataPlay,
                 onPressed: () => _playLocal(context, ref),
+              )
+            else if (ref.read(settingsProvider).playerMode == 'internal')
+              MornyeMenuAction(
+                icon: CupertinoIcons.play,
+                label: l10n.trackMetadataPlay,
+                onPressed: () => _playOrStream(context, ref),
               ),
             if (qualityVariantAction ==
                 QualityVariantMenuAction.downloadAnotherQuality)
@@ -493,13 +510,27 @@ class _TrackOptionsSheet extends ConsumerWidget {
                   title: context.l10n.trackMetadataPlay,
                   onTap: () => _playLocal(context, ref),
                 )
-              else if (qualityVariantAction ==
-                  QualityVariantMenuAction.downloadAnotherQuality)
-                _OptionTile(
-                  icon: Icons.download_outlined,
-                  title: context.l10n.trackOptionDownloadQualityVariant,
-                  onTap: () => _downloadQualityVariant(context, ref),
-                ),
+              else ...[
+                if (ref.read(settingsProvider).playerMode == 'internal')
+                  _OptionTile(
+                    icon: Icons.play_arrow_rounded,
+                    title: context.l10n.trackMetadataPlay,
+                    onTap: () => _playOrStream(context, ref),
+                  ),
+                if (qualityVariantAction ==
+                    QualityVariantMenuAction.downloadAnotherQuality)
+                  _OptionTile(
+                    icon: Icons.download_outlined,
+                    title: context.l10n.trackOptionDownloadQualityVariant,
+                    onTap: () => _downloadQualityVariant(context, ref),
+                  )
+                else
+                  _OptionTile(
+                    icon: Icons.download_outlined,
+                    title: context.l10n.dialogDownload,
+                    onTap: () => _downloadTrack(context, ref),
+                  ),
+              ],
               if (linkClient != null)
                 _OptionTile(
                   icon: Icons.computer,
@@ -684,6 +715,23 @@ class _TrackOptionsSheet extends ConsumerWidget {
         SnackBar(content: Text(rootContext.l10n.snackbarFileNotFound)),
       );
     }
+  }
+
+  void _playOrStream(BuildContext context, WidgetRef ref) {
+    final rootContext = Navigator.of(context, rootNavigator: true).context;
+    Navigator.pop(context);
+    playLocalOrStreamTracks(
+      rootContext,
+      ref,
+      [track],
+      recommendedService: track.source,
+    );
+  }
+
+  void _downloadTrack(BuildContext context, WidgetRef ref) {
+    final rootContext = Navigator.of(context, rootNavigator: true).context;
+    Navigator.pop(context);
+    downloadSingleTrack(rootContext, ref, track);
   }
 }
 

@@ -77,6 +77,7 @@ class _MusicFailures {
     // A null local resolution can mean recovery from a paired device failed.
     // It is not evidence that the remotely recoverable song should be removed.
     if (media.isNetwork ||
+        media.isStream ||
         media.originSource != null ||
         (resolved == null && !media.isContentUri) ||
         _MusicFormats._isUrl(resolved ?? '')) {

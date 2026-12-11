@@ -23,6 +23,7 @@ class TrackListTile extends ConsumerWidget {
   final Track track;
   final bool isInHistory;
   final void Function({bool forceQualityPicker}) onDownload;
+  final VoidCallback? onPlay;
   final Widget leading;
   final bool clickableArtist;
   final bool showQualityBadges;
@@ -39,6 +40,7 @@ class TrackListTile extends ConsumerWidget {
     required this.track,
     required this.isInHistory,
     required this.onDownload,
+    this.onPlay,
     required this.leading,
     this.clickableArtist = false,
     this.showQualityBadges = true,
@@ -152,6 +154,20 @@ class TrackListTile extends ConsumerWidget {
     if (isQueued) return;
 
     final settings = ref.read(settingsProvider);
+    if (settings.streamOnlineTracks && settings.playerMode == 'internal') {
+      if (onPlay != null) {
+        onPlay!();
+        return;
+      }
+      await playLocalOrStreamTracks(
+        context,
+        ref,
+        [track],
+        recommendedService: track.source,
+      );
+      return;
+    }
+
     if (settings.allowQualityVariants && (isInHistory || isInLocalLibrary)) {
       onDownload(forceQualityPicker: true);
       return;
@@ -165,19 +181,33 @@ class TrackListTile extends ConsumerWidget {
     onDownload();
   }
 
-  /// What a tap on the row does, for the desktop song table: offers another
-  /// quality, plays the local copy, or downloads [track].
+  /// What a tap on the row does, for the desktop song table: streams online,
+  /// offers another quality, plays the local copy, or downloads [track].
   static Future<void> activate(
     BuildContext context,
     WidgetRef ref,
     Track track, {
     required bool isInHistory,
     required void Function({bool forceQualityPicker}) onDownload,
+    VoidCallback? onPlay,
   }) async {
     if (ref.read(downloadQueueLookupProvider).byTrackId.containsKey(track.id)) {
       return;
     }
     final settings = ref.read(settingsProvider);
+    if (settings.streamOnlineTracks && settings.playerMode == 'internal') {
+      if (onPlay != null) {
+        onPlay();
+        return;
+      }
+      await playLocalOrStreamTracks(
+        context,
+        ref,
+        [track],
+        recommendedService: track.source,
+      );
+      return;
+    }
     final isInLocalLibrary =
         settings.localLibraryEnabled &&
         settings.localLibraryShowDuplicates &&

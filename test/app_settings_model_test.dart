@@ -73,6 +73,7 @@ void main() {
         'lrclib',
       ]);
       expect(settings.playerMode, 'internal');
+      expect(settings.streamOnlineTracks, isTrue);
       expect(settings.lyricsMultiPersonWordByWord, isTrue);
       expect(settings.lyricsAppleElrcWordSync, isTrue);
       expect(settings.deduplicateDownloads, isTrue);
@@ -120,6 +121,7 @@ void main() {
         lyricsAppleElrcWordSync: true,
         deduplicateDownloads: false,
         allowQualityVariants: true,
+        streamOnlineTracks: false,
         libraryQualityLabelMode: AppSettings.libraryQualityLabelBitDepthOnly,
         clearDownloadFallbackExtensionIds: true,
         clearSearchProvider: true,
@@ -133,6 +135,7 @@ void main() {
       expect(updated.lyricsAppleElrcWordSync, isTrue);
       expect(updated.deduplicateDownloads, isFalse);
       expect(updated.allowQualityVariants, isTrue);
+      expect(updated.streamOnlineTracks, isFalse);
       expect(
         updated.libraryQualityLabelMode,
         AppSettings.libraryQualityLabelBitDepthOnly,
@@ -170,6 +173,7 @@ void main() {
         autoConvertMaxSampleRate: 96000,
         libraryQualityLabelMode: AppSettings.libraryQualityLabelBitDepthOnly,
         embeddedCoverMaxDimension: 1500,
+        streamOnlineTracks: false,
       );
 
       final decoded = AppSettings.fromJson(settings.toJson());
@@ -202,6 +206,7 @@ void main() {
       expect(decoded.autoConvertMaxBitDepth, 24);
       expect(decoded.autoConvertMaxSampleRate, 96000);
       expect(decoded.embeddedCoverMaxDimension, 1500);
+      expect(decoded.streamOnlineTracks, isFalse);
     });
   });
 

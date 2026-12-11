@@ -1098,6 +1098,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   void setPlayerShowVolume(bool visible) =>
       _commit(state.copyWith(playerShowVolume: visible));
+
+  void setStreamOnlineTracks(bool enabled) =>
+      _commit(state.copyWith(streamOnlineTracks: enabled));
 }
 
 final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(

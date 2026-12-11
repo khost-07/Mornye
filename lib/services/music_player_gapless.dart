@@ -118,6 +118,13 @@ class _MusicGapless {
       if (next.source.startsWith('network://')) {
         await handler._prefetch.ready(next, remaining - _serverLead);
         if (!_current(generation)) return;
+      } else if (next.isStream) {
+        final wait = remaining - const Duration(seconds: 2);
+        final ready = await handler._prefetch.ready(
+          next,
+          wait > Duration.zero ? wait : const Duration(seconds: 1),
+        );
+        if (!ready || !_current(generation)) return;
       }
       if (handler._dependencies.isAndroid && next.isContentUri) {
         try {
@@ -132,6 +139,7 @@ class _MusicGapless {
       final isCopy =
           (next.isContentUri && lease == null) ||
           handler._sourceCache.ownsPath(path) ||
+          (handler._dependencies.streamCache()?.owns(path) ?? false) ||
           handler._formats.owns(path);
       if (isCopy) _pins.add(path);
       final volume = await handler._normalizationVolumeFor(

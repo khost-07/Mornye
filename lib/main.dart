@@ -21,6 +21,7 @@ import 'package:mornye/providers/download_queue_provider.dart';
 import 'package:mornye/providers/extension_provider.dart';
 import 'package:mornye/providers/local_library_provider.dart';
 import 'package:mornye/providers/music_player_provider.dart';
+import 'package:mornye/providers/playback_provider.dart';
 import 'package:mornye/providers/runtime_profile_provider.dart';
 import 'package:mornye/providers/settings_provider.dart';
 import 'package:mornye/providers/theme_provider.dart';
@@ -585,6 +586,7 @@ class _EagerInitializationState extends ConsumerState<EagerInitialization>
       }
       _initializeAppServices();
       _initializeExtensions();
+      ref.read(streamPlaybackFetcherProvider);
       _initializeDeferredProviders();
     });
   }

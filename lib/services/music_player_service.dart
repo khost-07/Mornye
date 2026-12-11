@@ -39,6 +39,8 @@ import 'package:mornye/services/autoplay_personalization.dart';
 import 'package:mornye/services/autoplay_signal.dart';
 import 'package:mornye/services/automix_analyzer.dart';
 import 'package:mornye/models/settings.dart';
+import 'package:mornye/models/track.dart';
+import 'package:mornye/services/stream_playback_cache.dart';
 import 'package:mornye/services/automix_effect_renderer.dart';
 import 'package:mornye/services/automix_status.dart';
 import 'package:mornye/services/music_haptics.dart';
@@ -167,6 +169,11 @@ class MusicPlayerHandler extends BaseAudioHandler
   int _playbackInstance = 0;
   final _metadataChanges = <String, Object>{};
   String? _activeResolvedPath;
+
+  bool isStreamPathPinned(String path) =>
+      path == _activeResolvedPath ||
+      _autoMix.pinnedPaths.contains(path) ||
+      _gapless.pinnedPaths.contains(path);
   bool _disposed = false;
   Future<void>? _disposeFuture;
   bool _initialized = false;
@@ -1200,6 +1207,8 @@ class MusicPlayerHandler extends BaseAudioHandler
       final media = _media[index];
       var resolved = media.isContentUri
           ? _sourceCache.cachedPath(media.source)
+          : media.isStream
+          ? _activeResolvedPath
           : media.source;
       ContentUriPlaybackLease? playbackLease;
       if (resolved == null && media.isContentUri) {
@@ -1259,6 +1268,10 @@ class MusicPlayerHandler extends BaseAudioHandler
         _log.w('Network source is unavailable');
         return null;
       }
+    }
+    if (media.isStream) {
+      if (await _prefetch.lookup(media) case final cached?) return cached;
+      return await _dependencies.resolveStreamSource(media);
     }
     if (media.originSource case final origin?) {
       if (!await fileExists(media.source)) {
@@ -1830,7 +1843,7 @@ class MusicPlayerHandler extends BaseAudioHandler
     );
     await _claimHardwareMediaButtons();
     if (!_isCurrentPlayRequest(generation, media)) return;
-    if (_dependencies.isAndroid && !media.isNetwork) {
+    if (_dependencies.isAndroid && !media.isNetwork && !media.isStream) {
       try {
         final recovered = await _dependencies.recoverMovedDownload(
           media.source,
@@ -1848,7 +1861,7 @@ class MusicPlayerHandler extends BaseAudioHandler
       }
       if (!_isCurrentPlayRequest(generation, media)) return;
     }
-    if (!media.isNetwork) {
+    if (!media.isNetwork && !media.isStream) {
       unawaited(_recoverEmbeddedArtwork(media, generation));
     }
     _covers
@@ -1868,7 +1881,17 @@ class MusicPlayerHandler extends BaseAudioHandler
         _log.w('Failed to open direct SAF playback lease: $e');
       }
     }
-    var resolved = playbackLease?.path ?? await _formats.resolve(media);
+    String? resolved;
+    try {
+      resolved = playbackLease?.path ?? await _formats.resolve(media);
+    } catch (error, stackTrace) {
+      if (playbackLease != null) {
+        await PlatformBridge.closeContentUriPlaybackLease(playbackLease.token);
+      }
+      if (!_isCurrentPlayRequest(generation, media)) return;
+      _reportPlaybackError(_player, error, stackTrace);
+      return;
+    }
     var usingLocalSafCopy = media.isContentUri && playbackLease == null;
     if (!_isCurrentPlayRequest(generation, media)) {
       if (playbackLease != null) {
@@ -1986,7 +2009,11 @@ class MusicPlayerHandler extends BaseAudioHandler
         unawaited(_loadNetworkMetadata(media, generation));
       }
       _pendingRestorePosition = null;
-      _activeResolvedPath = usingLocalSafCopy || _formats.owns(resolved)
+      final ownsResolvedStream =
+          media.isStream &&
+          (_dependencies.streamCache()?.owns(resolved) ?? false);
+      _activeResolvedPath =
+          usingLocalSafCopy || ownsResolvedStream || _formats.owns(resolved)
           ? resolved
           : null;
       _failures.started(media, resolved);
@@ -1994,9 +2021,9 @@ class MusicPlayerHandler extends BaseAudioHandler
       if (!_isCurrentPlayRequest(generation, media)) return;
       // Plain file paths were already published before loading. Re-publishing
       // them with an identical resolved path made Now Playing clear and probe
-      // the same metadata twice on every Next. SAF needs this second event so
-      // the UI can inspect its temporary local copy.
-      if (usingLocalSafCopy) {
+      // the same metadata twice on every Next. SAF and ephemeral streams need
+      // this second event so the UI can inspect the resolved local file.
+      if (usingLocalSafCopy || (media.isStream && resolved.isNotEmpty)) {
         mediaItem.add(_toMediaItem(_media[_index], resolvedSource: resolved));
       }
       _broadcastPosition(effectiveStartPosition, force: true);
@@ -2405,6 +2432,7 @@ class MusicPlayerHandler extends BaseAudioHandler
     _playbackAutomation.cancelPendingActions();
     _autoplay.reset();
     _prefetch.stop();
+    unawaited(_dependencies.streamCache()?.cancelActive());
     cancelSleepTimer();
     final generation = ++_playRequestGeneration;
     _switchingGeneration = 0;

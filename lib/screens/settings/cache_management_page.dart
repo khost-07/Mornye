@@ -22,6 +22,7 @@ import 'package:mornye/services/explore_cache_store.dart';
 import 'package:mornye/services/library_cleanup.dart';
 import 'package:mornye/services/library_database.dart';
 import 'package:mornye/services/platform_bridge.dart';
+import 'package:mornye/services/stream_playback_cache.dart';
 import 'package:mornye/utils/string_utils.dart';
 import 'package:mornye/widgets/settings_group.dart';
 import 'package:mornye/widgets/app_icon.dart';
@@ -139,6 +140,7 @@ class _CacheManagementPageState extends ConsumerState<CacheManagementPage> {
   }
 
   Future<void> _clearAppCache() async {
+    await StreamPlaybackCache.instance.clear();
     await DownloadedEmbeddedCoverResolver.clearPersistentCache();
     final cacheDir = await getApplicationCacheDirectory();
     await CacheMaintenanceService.clearDirectoryContents(cacheDir.path);

@@ -3,12 +3,15 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mornye/models/track.dart';
 import 'package:mornye/providers/download_queue_provider.dart';
+import 'package:mornye/providers/extension_provider.dart';
 import 'package:mornye/providers/music_player_provider.dart';
 import 'package:mornye/providers/settings_provider.dart';
+import 'package:mornye/services/extension_stream_fetcher.dart';
 import 'package:mornye/services/library_database.dart';
 import 'package:mornye/services/history_database.dart';
 import 'package:mornye/services/download_file_recovery.dart';
 import 'package:mornye/services/music_player_service.dart';
+import 'package:mornye/services/stream_playback_cache.dart';
 import 'package:mornye/services/track_file_resolver.dart';
 import 'package:mornye/utils/file_access.dart';
 import 'package:mornye/utils/logger.dart';
@@ -259,6 +262,79 @@ class PlaybackController extends Notifier<PlaybackState> {
     );
   }
 
+  /// Plays [tracks] from local disk when present and streams any remaining
+  /// tracks through the ephemeral cache when streaming is possible in the
+  /// internal player.
+  Future<void> playTrackListOrStream(
+    List<Track> tracks, {
+    int startIndex = 0,
+    String? recommendedService,
+  }) async {
+    if (tracks.isEmpty) return;
+    ref.read(streamPlaybackFetcherProvider);
+
+    final settings = ref.read(settingsProvider);
+    if (settings.playerMode != 'internal') {
+      await playTrackList(tracks, startIndex: startIndex);
+      return;
+    }
+
+    final safeStart = startIndex.clamp(0, tracks.length - 1);
+    final resolvedPaths = await resolveTrackFilePaths(tracks);
+    final extensionState = ref.read(extensionProvider);
+    final canStream = resolveStreamDownloadService(
+      recommendedService: recommendedService,
+      settings: settings,
+      extensionState: extensionState,
+    ).isNotEmpty;
+
+    final queue = <PlayableMedia>[];
+    int? initialIndex;
+    var skippedCueVirtualTrack = false;
+    for (var index = 0; index < tracks.length; index++) {
+      final track = tracks[index];
+      final resolvedPath = resolvedPaths[index];
+      if (resolvedPath != null) {
+        if (isCueVirtualPath(resolvedPath)) {
+          skippedCueVirtualTrack = true;
+          continue;
+        }
+        if (index >= safeStart) initialIndex ??= queue.length;
+        queue.add(playableFromTrack(track, resolvedPath));
+        continue;
+      }
+      if (canStream) {
+        if (index >= safeStart) initialIndex ??= queue.length;
+        queue.add(
+          playableStreamFromTrack(
+            track,
+            recommendedService: recommendedService ?? track.source,
+          ),
+        );
+      }
+    }
+
+    if (queue.isNotEmpty) {
+      final start = initialIndex ?? 0;
+      if (await _useInternalPlayer(source: queue[start].source)) {
+        _log.d(
+          'Playing/streaming ${queue.length} tracks in the internal player',
+        );
+        await ref
+            .read(musicPlayerControllerProvider)
+            .playAll(queue, initialIndex: start);
+        return;
+      }
+    }
+    if (skippedCueVirtualTrack) {
+      throw Exception(cueVirtualTrackRequiresSplitMessage);
+    }
+    if (!canStream) {
+      throw StateError('NO_STREAM_PROVIDER');
+    }
+    throw Exception('No audio source is available to play.');
+  }
+
   /// Public wrapper so non-playback features (e.g. M3U export) reuse the
   /// same library+history file resolution.
   Future<List<String?>> resolveTrackFilePaths(List<Track> tracks) =>
@@ -288,3 +364,23 @@ class PlaybackController extends Notifier<PlaybackState> {
 final playbackProvider = NotifierProvider<PlaybackController, PlaybackState>(
   PlaybackController.new,
 );
+
+/// Keeps [StreamPlaybackCache.instance] wired to active settings and
+/// extension state for the lifetime of the [ProviderContainer].
+final streamPlaybackFetcherProvider = Provider<ExtensionStreamFetcher>((ref) {
+  final fetcher = ExtensionStreamFetcher(
+    readSettings: () => ref.read(settingsProvider),
+    readExtensions: () => ref.read(extensionProvider),
+  );
+  StreamPlaybackCache.instance.configure(
+    transfer: fetcher.createTransfer,
+    currentQuality: () => ref.read(settingsProvider).audioQuality,
+    isPinned: (path) =>
+        ref
+            .read(musicPlayerRuntimeProvider)
+            .handler
+            ?.isStreamPathPinned(path) ??
+        false,
+  );
+  return fetcher;
+});

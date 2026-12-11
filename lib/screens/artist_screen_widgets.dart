@@ -898,6 +898,7 @@ extension _ArtistScreenSections on _ArtistScreenState {
                     entry.value,
                     colorScheme,
                     existingHistoryKeys.contains(historyKeys[globalIndex]),
+                    popularTracks: tracks,
                   );
                 }).toList(),
               );
@@ -936,6 +937,7 @@ extension _ArtistScreenSections on _ArtistScreenState {
     Track track,
     ColorScheme colorScheme,
     bool isInHistory, {
+    List<Track>? popularTracks,
     bool compact = false,
     bool separated = true,
   }) {
@@ -978,6 +980,8 @@ extension _ArtistScreenSections on _ArtistScreenState {
           child: InkWell(
             onTap: () => _handlePopularTrackTap(
               track,
+              popularTracks: popularTracks,
+              startIndex: rank - 1,
               isQueued: isQueued,
               isInHistory: isInHistory,
               isInLocalLibrary: isInLocalLibrary,
@@ -1139,6 +1143,8 @@ extension _ArtistScreenSections on _ArtistScreenState {
 
   void _handlePopularTrackTap(
     Track track, {
+    List<Track>? popularTracks,
+    int startIndex = 0,
     required bool isQueued,
     required bool isInHistory,
     required bool isInLocalLibrary,
@@ -1146,6 +1152,18 @@ extension _ArtistScreenSections on _ArtistScreenState {
     if (isQueued) return;
 
     final settings = ref.read(settingsProvider);
+    if (settings.streamOnlineTracks && settings.playerMode == 'internal') {
+      final queue = popularTracks ?? [track];
+      await playLocalOrStreamTracks(
+        context,
+        ref,
+        queue,
+        startIndex: startIndex.clamp(0, queue.length - 1),
+        recommendedService: track.source,
+      );
+      return;
+    }
+
     if (settings.allowQualityVariants && (isInHistory || isInLocalLibrary)) {
       _downloadTrack(track);
       return;

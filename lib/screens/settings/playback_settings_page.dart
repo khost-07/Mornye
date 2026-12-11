@@ -195,6 +195,16 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage>
                 onTap: () => ref
                     .read(settingsProvider.notifier)
                     .setPlayerMode('internal'),
+              ),
+              SettingsSwitchItem(
+                icon: Icons.stream,
+                title: context.l10n.streamOnlineTracks,
+                subtitle: context.l10n.streamOnlineTracksDescription,
+                value: settings.streamOnlineTracks,
+                enabled: settings.playerMode == 'internal',
+                onChanged: (value) => ref
+                    .read(settingsProvider.notifier)
+                    .setStreamOnlineTracks(value),
                 showDivider: false,
               ),
             ],

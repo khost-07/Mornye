@@ -281,6 +281,10 @@ class AppSettings {
   /// Whether the phone Now Playing screen shows its volume slider.
   final bool playerShowVolume;
 
+  /// Whether tapping an online track streams it in the built-in player instead
+  /// of adding it to the permanent download queue.
+  final bool streamOnlineTracks;
+
   const AppSettings({
     this.defaultService = '',
     this.audioQuality = 'LOSSLESS',
@@ -415,6 +419,7 @@ class AppSettings {
     this.playerShowPronunciation = true,
     this.playerShowTranslation = true,
     this.playerShowVolume = true,
+    this.streamOnlineTracks = true,
   });
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -566,6 +571,7 @@ class AppSettings {
     bool? playerShowPronunciation,
     bool? playerShowTranslation,
     bool? playerShowVolume,
+    bool? streamOnlineTracks,
   }) {
     return AppSettings(
       defaultService: defaultService ?? this.defaultService,
@@ -740,6 +746,7 @@ class AppSettings {
       playerShowTranslation:
           playerShowTranslation ?? this.playerShowTranslation,
       playerShowVolume: playerShowVolume ?? this.playerShowVolume,
+      streamOnlineTracks: streamOnlineTracks ?? this.streamOnlineTracks,
     );
   }
 

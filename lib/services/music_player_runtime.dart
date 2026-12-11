@@ -43,6 +43,7 @@ import 'package:mornye/services/playback_output_volume.dart';
 import 'package:mornye/services/player_widget_service.dart';
 import 'package:mornye/services/remote_media_session.dart';
 import 'package:mornye/services/remote_playback.dart';
+import 'package:mornye/services/stream_playback_cache.dart';
 import 'package:mornye/services/song_analysis.dart';
 import 'package:mornye/services/source_deletion_events.dart';
 import 'package:mornye/services/source_metadata_events.dart';
@@ -74,6 +75,8 @@ class PlaybackDependencies {
     this.resolveNetworkSource = _resolveNetworkSource,
     this.offlineCopy = _offlineCopy,
     this.networkCache = _networkCache,
+    this.streamCache = _streamCache,
+    this.resolveStreamSource = _resolveStreamSource,
     this.networkSourceReachable = _networkSourceReachable,
     this.recoverMissingFile = _recoverMissingFile,
     this.fileAccess = checkFileAccess,
@@ -130,6 +133,10 @@ class PlaybackDependencies {
   /// The local copies of network songs around the one playing; null plays
   /// every network song from its server.
   final NetworkPlaybackCache? Function() networkCache;
+
+  /// Ephemeral cache and resolver for `mornye-stream://` online tracks.
+  final StreamPlaybackCache? Function() streamCache;
+  final Future<String?> Function(PlayableMedia media) resolveStreamSource;
 
   /// Whether a `network://` Library song can play now, as autoplay asks
   /// before queueing it.
@@ -243,6 +250,14 @@ class PlaybackDependencies {
   }
 
   static NetworkPlaybackCache? _networkCache() => NetworkPlaybackCache.instance;
+
+  static StreamPlaybackCache? _streamCache() => StreamPlaybackCache.instance;
+
+  static Future<String?> _resolveStreamSource(PlayableMedia media) async {
+    final track = media.toStreamTrack();
+    if (track == null) return null;
+    return StreamPlaybackCache.instance.resolve(media.source, track);
+  }
 
   static Future<bool> _networkSourceReachable(String source) =>
       NetworkStorageService.instance.reachable(source);

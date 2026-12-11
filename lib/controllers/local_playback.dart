@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mornye/l10n/l10n.dart';
 import 'package:mornye/models/track.dart';
 import 'package:mornye/providers/download_queue_provider.dart';
 import 'package:mornye/providers/local_library_provider.dart';
@@ -78,4 +79,33 @@ Future<bool> playLocalIfAvailable(
   }
 
   return false;
+}
+
+/// Plays local files when present or streams [tracks] starting at
+/// [startIndex] via the ephemeral stream cache.
+Future<bool> playLocalOrStreamTracks(
+  BuildContext context,
+  WidgetRef ref,
+  List<Track> tracks, {
+  int startIndex = 0,
+  String? recommendedService,
+}) async {
+  if (tracks.isEmpty) return false;
+  try {
+    await ref
+        .read(playbackProvider.notifier)
+        .playTrackListOrStream(
+          tracks,
+          startIndex: startIndex,
+          recommendedService: recommendedService,
+        );
+    return true;
+  } catch (error) {
+    if (!context.mounted) return true;
+    final message = error is StateError && error.message == 'NO_STREAM_PROVIDER'
+        ? context.l10n.streamNoProviderError
+        : context.friendlyError(error);
+    showAppSnackBar(context, message);
+    return true;
+  }
 }
