@@ -454,7 +454,7 @@ class StreamPlaybackCache {
     _recent
       ..remove(source)
       ..add(source);
-    if (_recent.length > 3) _recent.removeAt(0);
+    if (_recent.length > 2) _recent.removeAt(0);
   }
 
   void _completeWaiter(String source, bool ready) {
@@ -532,6 +532,7 @@ class StreamPlaybackCache {
     _saving = _saving.then((_) async {
       final temp = File(p.join(root, '$_indexName.tmp'));
       try {
+        if (!await Directory(root).exists()) return;
         await temp.writeAsString(jsonEncode({'entries': rows}), flush: true);
         await temp.rename(p.join(root, _indexName));
       } catch (error) {

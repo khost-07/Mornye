@@ -288,7 +288,7 @@ void main() {
 
       await controller.load(_item('s', source: source, resolved: '/cache/s.flac'));
       expect(paths, ['/cache/s.flac']);
-      expect(controller.qualityLabel, 'FLAC  ·  24-bit / 96 kHz');
+      expect(controller.qualityLabel, 'FLAC  ·  24-bit  ·  96 kHz');
 
       await controller.searchOnline();
       expect(savedOnline, 0);

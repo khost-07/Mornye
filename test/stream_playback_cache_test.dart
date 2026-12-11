@@ -109,8 +109,13 @@ void main() {
   });
 
   tearDown(() async {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     if (await root.exists()) {
-      await root.delete(recursive: true);
+      try {
+        await root.delete(recursive: true);
+      } on FileSystemException {
+        // Best-effort cleanup after background saves settle.
+      }
     }
   });
 
@@ -164,9 +169,9 @@ void main() {
       description: '',
       enabled: enabled,
       status: 'loaded',
+      hasDownloadProvider: hasDownload,
       permissions: const [],
       capabilities: {
-        if (hasDownload) 'downloadProvider': true,
         if (replaces.isNotEmpty) 'replacesBuiltInProviders': replaces,
       },
     );

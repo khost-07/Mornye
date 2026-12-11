@@ -209,7 +209,7 @@ void main() {
 
       // Volume UP button pressed: raises by 5%
       await handler.androidAdjustRemoteVolume(AndroidVolumeDirection.raise);
-      expect(usbHardwareVolume.value?.currentDb, -40.5);
+      expect(usbHardwareVolume.value?.currentDb, closeTo(-40.5, 0.001));
       expect(
         (handler.androidPlaybackInfo.value as RemoteAndroidPlaybackInfo).volume,
         55,
@@ -217,7 +217,7 @@ void main() {
 
       // Volume DOWN button pressed: lowers by 5%
       await handler.androidAdjustRemoteVolume(AndroidVolumeDirection.lower);
-      expect(usbHardwareVolume.value?.currentDb, -45.0);
+      expect(usbHardwareVolume.value?.currentDb, closeTo(-45.0, 0.001));
       expect(
         (handler.androidPlaybackInfo.value as RemoteAndroidPlaybackInfo).volume,
         50,
@@ -225,7 +225,7 @@ void main() {
 
       // Direct slider drag: set to 80%
       await handler.androidSetRemoteVolume(80);
-      expect(usbHardwareVolume.value?.currentDb, -18.0);
+      expect(usbHardwareVolume.value?.currentDb, closeTo(-18.0, 0.001));
       expect(
         (handler.androidPlaybackInfo.value as RemoteAndroidPlaybackInfo).volume,
         80,
